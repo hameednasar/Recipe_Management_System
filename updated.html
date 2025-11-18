@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="recipeApp">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recipe Management System</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Poppins", sans-serif;
+      background: linear-gradient(135deg, #ffecd2, #fcb69f);
+      margin: 0;
+      padding: 20px;
+      transition: 0.3s;
+    }
+
+    .navbar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: white;
+      padding: 15px 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+      margin-bottom: 20px;
+    }
+
+    .navbar h2 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+      background: #ffffffcc;
+      padding: 25px;
+      border-radius: 15px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0 20px;
+      border-radius: 10px;
+      border: 1px solid #bbb;
+      font-size: 15px;
+    }
+
+    button.add-btn { background: #28a745; color: white; }
+    button.edit-btn { background: #007bff; color: white; }
+    button.delete-btn { background: #dc3545; color: white; }
+
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 15px;
+      transition: 0.3s;
+      margin-right: 5px;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #aaa;
+      margin-bottom: 20px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 20px;
+    }
+
+    .recipe-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transition: 0.3s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .recipe-card:hover {
+      transform: translateY(-6px);
+    }
+
+    .recipe-card img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+
+    .modal-bg {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.6);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .modal {
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      width: 90%; max-width: 500px;
+    }
+
+    .modal img {
+      width: 100%;
+      max-height: 300px;
+      object-fit: cover;
+      margin-top: 15px;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body ng-controller="recipeCtrl">
+
+  <div class="navbar">
+    <h2>Recipe Manager</h2>
+  </div>
+
+  <div class="container">
+    <div class="search-box">
+      <input type="text" placeholder="Search recipes..." ng-model="searchText">
+    </div>
+
+    <h2>{{ editIndex === -1 ? 'Add New Recipe' : 'Edit Recipe' }}</h2>
+
+    <form ng-submit="saveRecipe()">
+      <input type="text" ng-model="recipe.title" placeholder="Recipe Title" required>
+      <textarea ng-model="recipe.ingredients" placeholder="Ingredients" required></textarea>
+      <textarea ng-model="recipe.instructions" placeholder="Instructions" required></textarea>
+      <input type="file" accept="image/*" onchange="angular.element(this).scope().loadImage(event)">
+      <button class="add-btn" type="submit">{{ editIndex === -1 ? 'Add Recipe' : 'Update Recipe' }}</button>
+    </form>
+
+    <hr>
+    <h2>Recipes</h2>
+
+    <div class="grid">
+      <div class="recipe-card" ng-repeat="r in recipes | filter:searchText">
+        <img ng-if="r.image" ng-src="{{ r.image }}">
+        <h3>{{ r.title }}</h3>
+        <p><strong>Ingredients:</strong> {{ r.ingredients | limitTo:50 }}{{ r.ingredients.length > 50 ? '...' : '' }}</p>
+        <div>
+          <button class="edit-btn" ng-click="editRecipe($index)"><i class="fa-solid fa-pen"></i></button>
+          <button class="delete-btn" ng-click="deleteRecipe($index)"><i class="fa-solid fa-trash"></i></button>
+          <button ng-click="openModal(r)"><i class="fa-solid fa-eye"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" ng-if="modalData" ng-click="closeModal()">
+    <div class="modal" ng-click="$event.stopPropagation()">
+      <h2>{{ modalData.title }}</h2>
+      <p><strong>Ingredients:</strong> {{ modalData.ingredients }}</p>
+      <p><strong>Instructions:</strong> {{ modalData.instructions }}</p>
+      <img ng-if="modalData.image" ng-src="{{ modalData.image }}">
+      <br><br>
+      <button ng-click="closeModal()">Close</button>
+    </div>
+  </div>
+
+<script>
+var app = angular.module('recipeApp', []);
+
+app.controller('recipeCtrl', function($scope) {
+
+  $scope.recipes = JSON.parse(localStorage.getItem('recipes') || '[]');
+  $scope.recipe = {};
+  $scope.editIndex = -1;
+
+  function save(){ localStorage.setItem('recipes', JSON.stringify($scope.recipes)); }
+
+  $scope.loadImage = function(event){
+    var reader = new FileReader();
+    reader.onload = function(){ $scope.$apply(()=>{ $scope.recipe.image = reader.result; }); };
+    reader.readAsDataURL(event.target.files[0]);
+  };
+
+  $scope.saveRecipe = function(){
+    if($scope.editIndex === -1){ 
+      $scope.recipes.push({...$scope.recipe}); 
+    } else { 
+      $scope.recipes[$scope.editIndex] = {...$scope.recipe}; 
+      $scope.editIndex = -1; 
+    }
+    save();
+    $scope.recipe = {};
+  };
+
+  $scope.editRecipe = function(i){ $scope.recipe = {...$scope.recipes[i]}; $scope.editIndex = i; };
+  $scope.deleteRecipe = function(i){ $scope.recipes.splice(i,1); save(); };
+
+  $scope.openModal = function(r){ $scope.modalData = r; };
+  $scope.closeModal = function(){ $scope.modalData = null; };
+
+});
+</script>
+
+</body>
+</html>
